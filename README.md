@@ -1,109 +1,227 @@
-# ngx-easy-drag-and-drop-file-upload
+# easy-drag-and-drop-file-upload
 
-Angular Drag and drop based file upload library.
+An Angular drag-and-drop file upload component. Configure it with JSON, and send files to your app server, Amazon S3, Azure Blob Storage, a CDN, Google Drive, Dropbox, or an LLM ingestion endpoint.
+
+> **v2.0** is a rewrite. The v1 API still works (see [Migrating from v1](#migrating-from-v1)).
 
 ## Features
 
-- Clean and minimilist User Interface of file uploader
-- Drag and Drop single or multiple files at a time
-- Animated and iconified drop zone with Progress bar
-- Multiple options supported for file types , number of files limit etc.
-- Very lightweight and easy to install
-
-## Dependencies
-
-Latest version available for each version of Angular
-
-| ngx-toastr | Angular     |
-| ---------- | ----------- |
-| current    | >= 7.x     |
+- **Drag and drop** single files, multiple files, or whole folders
+- **Bulk upload** with a concurrency limit, retries with exponential backoff, and per-file cancel and retry
+- **Validation** by extension or MIME type, min and max file size, file count, total size, and duplicates
+- **Storage targets** chosen in JSON: `server` (default), `s3`, `azure`, `cdn`, `gdrive`, `dropbox`, `llm`
+- **Progress** per file, through XMLHttpRequest upload events
+- **Themable** with CSS variables, with light and dark themes and list or grid layouts
+- **Localizable**: every label can be replaced through `ui.labels`
+- **No cloud secrets in the browser** for S3 and Azure: your backend signs the URL
 
 ## Install
 
 ```bash
-npm i easy-drag-and-drop-file-upload --save
+npm i easy-drag-and-drop-file-upload
 ```
 
-## Setup
+Requires Angular 22 or later. The component is standalone, so import it directly:
 
-**step 1:** add dependency in your app.module.ts. Do not forget to add CUSTOM_ELEMENTS_SCHEMA
-```typescript
-import { CUSTOM_ELEMENTS_SCHEMA, NgModule } from  '@angular/core'; //CUSTOM_ELEMENTS_SCHEMA is mandatory
-import { BrowserModule } from  '@angular/platform-browser';
+```ts
+import { Component } from '@angular/core';
+import { EasyDndUploadComponent, UploadConfigJson, UploadedFile } from 'easy-drag-and-drop-file-upload';
 
-import { EasyDragAndDropFileUploadModule } from  'easy-drag-and-drop-file-upload'; // import module <--
-import { AppComponent } from  './app.component';
-
-@NgModule({
-declarations: [
-	AppComponent
-],
-imports: [
-	BrowserModule,
-    EasyDragAndDropFileUploadModule // Module Dependency needs to be register <--
-],
-providers: [],
-bootstrap: [AppComponent],
-schemas:[CUSTOM_ELEMENTS_SCHEMA] // do not forget to add CUSTOM_ELEMENTS_SCHEMA <--
-})
-
-export  class  AppModule { }
-```
-
-
-## Use
-
-Usage in component
-```typescript
-import { Component } from  '@angular/core';
 @Component({
- selector:  'app-root',
- templateUrl:  './app.component.html',
- styleUrls: ['./app.component.scss']
+  selector: 'app-root',
+  imports: [EasyDndUploadComponent],
+  template: `
+    <ngx-easy-dnd-upload [config]="config" (uploaded)="onUploaded($event)" (failed)="onFailed($event)" />
+  `,
 })
+export class AppComponent {
+  config: UploadConfigJson = {
+    target: { type: 'server', endpoint: '/api/upload' },
+    files: { accept: ['.pdf', '.docx', 'image/*'], maxSizeMB: 25, maxFiles: 20 },
+    bulk: { concurrency: 4, retries: 3 },
+    ui: { title: 'Upload your documents' },
+  };
 
-export  class  AppComponent {
+  onUploaded(file: UploadedFile) {
+    console.log('Stored at', file.location);
+  }
 
-// Options
-  title = 'Pass your custom title here'; // title / heading
-  allowFileTypes:".xls,.csv,.png"; // file types
-  fileLimit:  5; // file limit
-  allowMultiple:  true; // allow multiple files
-
-// Recieved files event
-getDroppedFiles(e){
-  console.log("Dropped recieved File/s >>>> ", e); // here you can proceed with the captured files.
- }
+  onFailed(e: { name: string; error: string }) {
+    console.error(`${e.name} failed: ${e.error}`);
+  }
 }
 ```
-HTML 
-```html
-<ngx-easy-dnd-upload
-	[title]="title"
-	[fileLimit]="5"
-	[allowedFiles]="'.csv,.xls,.png'"
-	[allowMultiple]="false"
-	(droppedFiles)="getDroppedFiles($event)">
-</ngx-easy-dnd-upload>
+
+## JSON configuration
+
+Every section is optional. Missing values use the defaults shown.
+
+```json
+{
+  "target": {
+    "type": "s3",
+    "signEndpoint": "/api/uploads/sign",
+    "prefix": "uploads/{date}/"
+  },
+  "files": {
+    "accept": [".pdf", ".png", "image/*"],
+    "minSizeKB": 1,
+    "maxSizeMB": 50,
+    "maxTotalSizeMB": 500,
+    "maxFiles": 25,
+    "rejectDuplicates": true
+  },
+  "bulk": { "concurrency": 3, "retries": 2, "retryDelayMs": 500 },
+  "ui": {
+    "title": "Upload files",
+    "subtitle": "PDF and images, up to 50 MB each",
+    "theme": "light",
+    "layout": "list",
+    "showProgress": true,
+    "labels": { "browse": "Choose files", "upload": "Start upload" }
+  },
+  "autoUpload": true
+}
 ```
-## Options
 
-There are several options you can use.
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `target.type` | `server` | Where files go. See [Storage targets](#storage-targets). |
+| `target.endpoint` | `/api/upload` for `server` | URL for `server`, `llm`, or `cdn`. |
+| `target.signEndpoint` | — | Your backend URL that returns a signed upload URL (`s3`, `azure`). |
+| `target.fieldName` | `file` | Multipart field name for `server` and `llm`. |
+| `target.prefix` | — | Folder or key prefix. `{name}`, `{date}`, and `{timestamp}` are expanded. |
+| `target.headers` | — | Extra request headers. |
+| `target.token` | — | OAuth token or a function that returns one (`gdrive`, `dropbox`). |
+| `target.folderId` | — | Google Drive parent folder id (`gdrive`). |
+| `target.dropboxFolder` | — | Dropbox folder path, for example `/uploads` (`dropbox`). |
+| `files.accept` | any | Extensions (`.pdf`) or MIME types (`image/*`, `application/pdf`). |
+| `files.maxSizeMB` / `minSizeKB` | — | Per-file size limits. |
+| `files.maxTotalSizeMB` | — | Limit on combined size of all files in the list. |
+| `files.maxFiles` | — | Limit on the number of files in the list. |
+| `files.rejectDuplicates` | `false` | Reject a file with the same name, size, and last-modified time as one in the list. |
+| `bulk.concurrency` | `3` | Files uploaded at once (1 to 10). |
+| `bulk.retries` | `2` | Retries per file after a failure. |
+| `bulk.retryDelayMs` | `500` | First retry delay. Each retry doubles it. |
+| `ui.theme` | `light` | `light` or `dark`. |
+| `ui.layout` | `list` | `list` or `grid`. |
+| `ui.showProgress` | `true` | Show progress bars. |
+| `ui.labels` | English | Replace any label, for localization. |
+| `autoUpload` | `true` | Start uploading when files are added. If `false`, the user clicks **Upload**. |
 
-| Option            | Type                           | Default                        | Description                                                                             
-| ----------------- | ------------------------------ | ------------------------------ | ------------------------------------------------- |
-| Heading / Title    | string                      | Drag and Drop File Upload                         | Display heading               |
-| Allowed files       | string                        | ".xls,.csv,.png"                          | Comma seperated string of different file types which needs to be allowd to be upload                                 |
-| File limit           | number                         | -1                           | Control number of files to be upload. By default there is no limit.                     |
-| Multiple files  | boolean                         | true | Allow multiple files by default. But you can restrict and allow only single file at a time to be upload by passing 'false'.                           
+Invalid configs throw `UploadConfigError` with every problem listed. Validate in your own code with `parseUploadConfig(json)`.
 
+## Storage targets
 
+| `target.type` | Sends files to | You provide |
+| --- | --- | --- |
+| `server` (default) | `POST` multipart to `endpoint` | An endpoint that accepts multipart. Return JSON `{ "url": "..." }` to set the stored location. |
+| `s3` | Presigned `PUT` to S3 | `signEndpoint` that returns `{ "uploadUrl": "...", "headers": {...} }`. |
+| `azure` | `PUT` to a SAS URL with `x-ms-blob-type: BlockBlob` | `signEndpoint` that returns `{ "uploadUrl": "..." }`. |
+| `cdn` | `PUT` to `endpoint/{prefix}{name}` | A CDN or origin that accepts `PUT`. |
+| `gdrive` | Resumable upload to Google Drive | An OAuth access token (`target.token`). |
+| `dropbox` | Simple upload to Dropbox (150 MB max) | An OAuth access token (`target.token`). |
+| `llm` | `POST` multipart with `purpose=rag` | An ingestion endpoint. Your backend can chunk, embed, and index the file there. |
 
+### Signing endpoint (S3 and Azure)
+
+The browser sends this request:
+
+```http
+POST /api/uploads/sign
+Content-Type: application/json
+
+{ "name": "report.pdf", "key": "uploads/2026-12-03/report.pdf", "size": 52311, "type": "application/pdf" }
+```
+
+Your backend creates the presigned or SAS URL and returns it:
+
+```json
+{ "uploadUrl": "https://bucket.s3.amazonaws.com/uploads/2026-12-03/report.pdf?X-Amz-...", "headers": { "Content-Type": "application/pdf" } }
+```
+
+Keep cloud keys on the server. Limit the URL's lifetime and allowed content type.
+
+### OAuth tokens (Google Drive and Dropbox)
+
+`target.token` can be a function, so you can refresh the token on each upload:
+
+```ts
+target: { type: 'gdrive', token: () => this.auth.getDriveAccessToken() }
+```
+
+Tokens are visible to anyone who uses the page. Use short-lived tokens, and issue them from your backend with the smallest scope that works.
+
+## Events
+
+| Output | Payload | When |
+| --- | --- | --- |
+| `uploaded` | `UploadedFile` | A file finished uploading. |
+| `failed` | `{ name, error }` | A file failed after all retries. |
+| `completed` | `UploadedFile[]` | The batch finished. |
+| `rejected` | `RejectedFile[]` | Files were refused by the rules, with the reason. |
+| `droppedFiles` | `File[]` | The list changed (v1 compatible). |
+
+## Programmatic use
+
+```ts
+import { parseUploadConfig, validateFiles, createAdapter } from 'easy-drag-and-drop-file-upload';
+
+const config = parseUploadConfig(json);
+const { accepted, rejected } = validateFiles(files, config.files);
+const adapter = createAdapter(config.target);
+const result = await adapter.upload(accepted[0], { onProgress: (p) => console.log(p) });
+```
+
+## Theming
+
+Override the CSS variables on the component or a parent element:
+
+```css
+ngx-easy-dnd-upload {
+  --edu-accent: #0b5cad;
+  --edu-radius: 4px;
+  --edu-progress: #22c55e;
+}
+```
+
+## Migrating from v1
+
+v1 inputs still work:
+
+| v1 input | v2 equivalent |
+| --- | --- |
+| `title` | `ui.title` |
+| `allowedFiles` (`".xls,.csv"`) | `files.accept` |
+| `fileLimit` | `files.maxFiles` |
+| `allowMultiple` | `files.maxFiles: 1` when `false` |
+
+v1 emitted `droppedFiles` with the file list. v2 still does. v1 simulated progress. v2 uploads for real, so you need a `target`. The default `server` target posts to `/api/upload`. If you only want the file list and no upload, set `autoUpload: false` and handle `droppedFiles` yourself.
+
+## Not in v2.0 yet
+
+These were in the roadmap and are not implemented:
+
+- Hash-based duplicate detection (duplicates are matched on name, size, and last-modified time)
+- Malware scan hook
+- Image compression, cropping, and thumbnails
+- Chunked resumable uploads for `s3`, `azure`, and `cdn`
+- A JSON Schema file for editor autocomplete
+- Theme presets beyond light and dark
+
+## Development
+
+```bash
+npm install
+npm test          # unit tests (Vitest)
+npm run typecheck # strict TypeScript
+npm run build     # builds dist/ with ng-packagr
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT
-
----
-> GitHub [@aniketjack](https://github.com/aniketjack/ngx-easy-drag-and-drop-file-upload/) &nbsp;&middot;&nbsp;
-
+MIT. See [LICENSE](LICENSE).
