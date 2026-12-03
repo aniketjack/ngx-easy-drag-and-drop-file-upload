@@ -95,3 +95,13 @@
 .edu-upload:disabled { opacity: .5; cursor: default; }
 
 .edu-rejected { color: var(--edu-error); font-size: 13px; margin: .75rem 0 0; padding-left: 1.1rem; }
+
+.edu-config-error {
+  border: 1px solid var(--edu-error);
+  color: var(--edu-error);
+  border-radius: 8px;
+  padding: .6rem .8rem;
+  margin-bottom: 1rem;
+  font-size: 13px;
+}
+.edu-config-error ul { margin: .35rem 0 0; padding-left: 1.1rem; }

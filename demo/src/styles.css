@@ -1,0 +1,13 @@
+body { margin: 0; background: #f3f5f8; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #1d2630; }
+main { max-width: 1200px; margin: 0 auto; padding: 2rem 1.25rem; }
+h1 { font-size: 24px; margin: 0 0 .25rem; }
+.lead { color: #5b6672; margin: 0 0 1.5rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 1.25rem; }
+.card { background: #fff; border-radius: 12px; padding: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.card h2 { font-size: 15px; margin: 0 0 .75rem; }
+.card code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+textarea { width: 100%; min-height: 220px; font: 12px/1.5 ui-monospace, Menlo, monospace; border: 1px solid #c9d1db; border-radius: 8px; padding: .6rem; box-sizing: border-box; }
+.btn { margin-top: .5rem; padding: .45rem .9rem; border: 0; border-radius: 6px; background: #1f6feb; color: #fff; cursor: pointer; font: inherit; font-size: 13px; }
+.err { color: #b42318; font-size: 13px; margin-top: .5rem; }
+.log { margin: 0; padding: 0 0 0 1.2rem; max-height: 220px; overflow: auto; font: 12px/1.6 ui-monospace, Menlo, monospace; }
+#demo-log-card { grid-column: 1 / -1; }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, OnDestroy, output, signal } from '@angular/core';
 import { createAdapter, StorageAdapter } from './adapters';
-import { parseUploadConfig } from './config';
+import { parseUploadConfig, UploadConfigError } from './config';
 import { filesFromDrop } from './drop';
 import { RejectedFile, UploadConfig, UploadConfigJson, UploadedFile, UploadFailure } from './models';
 import { isAbort, runQueue, withRetries } from './queue';
@@ -31,6 +31,17 @@ export interface UploadItem {
           <p class="edu-sub">{{ config().ui.subtitle }}</p>
         }
       </header>
+
+      @if (configError(); as problems) {
+        <div class="edu-config-error" role="alert">
+          <strong>Invalid upload config. Using defaults.</strong>
+          <ul>
+            @for (problem of problems; track $index) {
+              <li>{{ problem }}</li>
+            }
+          </ul>
+        </div>
+      }
 
       <div
         class="edu-drop"
@@ -131,7 +142,39 @@ export class EasyDndUploadComponent implements OnDestroy {
   readonly dragOver = signal(false);
   readonly busy = signal(false);
 
+  /** Problems found in the config, or null when it is valid. Shown in the UI. */
+  readonly configError = computed<string[] | null>(() => {
+    try {
+      this.resolvedConfig();
+      return null;
+    } catch (error) {
+      return error instanceof UploadConfigError ? error.problems : [String(error)];
+    }
+  });
+
+  /** The effective config. Falls back to defaults while the config is invalid. */
   readonly config = computed<UploadConfig>(() => {
+    try {
+      return this.resolvedConfig();
+    } catch {
+      return parseUploadConfig({});
+    }
+  });
+
+  readonly labels = computed(() => this.config().ui.labels);
+  readonly acceptAttr = computed(() => this.config().files.accept?.join(',') ?? null);
+  readonly hasQueued = computed(() => this.items().some((i) => i.status === 'queued'));
+  readonly summary = computed(() => {
+    const items = this.items();
+    const total = items.reduce((sum, i) => sum + i.file.size, 0);
+    return this.labels().summary.replace('{count}', String(items.length)).replace('{size}', formatBytes(total));
+  });
+
+  private adapter: StorageAdapter | null = null;
+  private adapterKey = '';
+
+  /** Merges the JSON config with the v1 inputs. Throws UploadConfigError if invalid. */
+  private resolvedConfig(): UploadConfig {
     const legacy: UploadConfigJson = {};
     const title = this.title();
     if (title !== undefined) legacy.ui = { title };
@@ -149,19 +192,7 @@ export class EasyDndUploadComponent implements OnDestroy {
       ui: { ...(json.ui ?? {}), ...(legacy.ui ?? {}) },
       files: { ...(json.files ?? {}), ...legacy.files },
     });
-  });
-
-  readonly labels = computed(() => this.config().ui.labels);
-  readonly acceptAttr = computed(() => this.config().files.accept?.join(',') ?? null);
-  readonly hasQueued = computed(() => this.items().some((i) => i.status === 'queued'));
-  readonly summary = computed(() => {
-    const items = this.items();
-    const total = items.reduce((sum, i) => sum + i.file.size, 0);
-    return this.labels().summary.replace('{count}', String(items.length)).replace('{size}', formatBytes(total));
-  });
-
-  private adapter: StorageAdapter | null = null;
-  private adapterKey = '';
+  }
 
   ngOnDestroy(): void {
     this.cancelAll();
@@ -266,7 +297,10 @@ export class EasyDndUploadComponent implements OnDestroy {
     const l = this.labels();
     switch (item.status) {
       case 'queued': return l.queued;
-      case 'uploading': return `${l.uploading} ${Math.round(item.progress * 100)}%`;
+      case 'uploading': {
+        const retry = item.attempts > 1 ? ` · ${l.retry.toLowerCase()} ${item.attempts - 1}` : '';
+        return `${l.uploading} ${Math.round(item.progress * 100)}%${retry}`;
+      }
       case 'done': return l.done;
       case 'error': return l.failed;
       case 'cancelled': return l.cancelled;
@@ -274,6 +308,8 @@ export class EasyDndUploadComponent implements OnDestroy {
   }
 
   private async uploadItem(item: UploadItem, adapter: StorageAdapter): Promise<void> {
+    // The batch was chosen earlier, so re-check: the item may have been cancelled or removed since.
+    if (this.find(item.id)?.status !== 'queued') return;
     const controller = new AbortController();
     this.patch(item.id, { status: 'uploading', progress: 0, controller });
     const { retries, retryDelayMs } = this.config().bulk;
