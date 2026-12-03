@@ -36,13 +36,18 @@
   "scripts": {
     "build": "ng-packagr -p ng-package.json",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "demo:build": "ng build",
+    "demo:start": "node demo/server.mjs",
+    "e2e": "python3 e2e/test_demo.py"
   },
   "peerDependencies": {
     "@angular/common": ">=22.0.0",
     "@angular/core": ">=22.0.0"
   },
   "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
     "@angular/common": "^22.3.2",
     "@angular/compiler": "^22.3.2",
     "@angular/compiler-cli": "^22.3.2",

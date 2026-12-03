@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "newProjectRoot": "demo",
+  "projects": {
+    "demo": {
+      "projectType": "application",
+      "root": "demo",
+      "sourceRoot": "demo/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "demo/src/main.ts",
+            "index": "demo/src/index.html",
+            "outputPath": "dist/demo",
+            "tsConfig": "demo/tsconfig.app.json",
+            "styles": ["demo/src/styles.css"]
+          },
+          "configurations": {
+            "production": { "optimization": true, "outputHashing": "none" },
+            "development": { "optimization": false }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
+    }
+  }
+}

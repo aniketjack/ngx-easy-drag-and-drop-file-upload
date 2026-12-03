@@ -4,6 +4,30 @@ An Angular drag-and-drop file upload component. Configure it with JSON, and send
 
 > **v2.0** is a rewrite. The v1 API still works (see [Migrating from v1](#migrating-from-v1)).
 
+## See it working
+
+The demo app runs four configurations side by side: app server with validation rules, direct-to-S3 through a signing endpoint, a dark CDN grid with manual upload, and a live JSON editor.
+
+![Animated demo: rejected file, upload, and automatic retry](docs/demo.gif)
+
+*The server card: `notes.exe` is refused by the type rule, `flaky-invoice.pdf` fails once and retries, and the other files upload.*
+
+| Full demo page | Dark grid, manual upload |
+| --- | --- |
+| ![Full demo page](docs/screenshot-full.png) | ![Dark grid with manual upload](docs/screenshot-dark-grid.png) |
+
+| Rules and progress | Invalid config shows every problem |
+| --- | --- |
+| ![App server card with rules and progress](docs/screenshot-server.png) | ![Config error panel](docs/screenshot-config-error.png) |
+
+Run it yourself:
+
+```bash
+npm install
+npm run demo:build   # builds the demo app
+npm run demo:start   # http://localhost:4300 (mock upload backend included)
+```
+
 ## Features
 
 - **Drag and drop** single files, multiple files, or whole folders
@@ -209,6 +233,15 @@ These were in the roadmap and are not implemented:
 - A JSON Schema file for editor autocomplete
 - Theme presets beyond light and dark
 
+## Testing
+
+| Suite | What it covers | Command |
+| --- | --- | --- |
+| Unit (18 tests, Vitest) | Config parsing and errors, accept rules, size and count limits, duplicates, queue concurrency, retry backoff, request builders | `npm test` |
+| End-to-end (22 checks, Chrome) | Browse and drop, rejections, duplicates, retry, server, signed S3 upload, CDN, cancel and retry, dark grid, live config editor, invalid config, console errors | `npm run demo:start` in one terminal, then `npm run e2e` in another |
+
+The end-to-end suite also creates the screenshots and `docs/demo.gif`. It needs `ffmpeg` on the PATH. Restart the demo server before each run, because the mock server fails each "flaky" file once.
+
 ## Development
 
 ```bash
@@ -216,6 +249,9 @@ npm install
 npm test          # unit tests (Vitest)
 npm run typecheck # strict TypeScript
 npm run build     # builds dist/ with ng-packagr
+npm run demo:build
+npm run demo:start
+npm run e2e       # browser tests against the running demo
 ```
 
 ## Contributing
